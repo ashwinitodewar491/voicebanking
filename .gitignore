@@ -15,3 +15,8 @@ src/test/resources/local.properties
 
 # Test case tracking spreadsheet — lives outside the repo, tracked on shared drive, not git
 *.xlsx
+
+
+# Voice load test (Python)
+load-test/.venv/
+__pycache__/

@@ -13,12 +13,12 @@ import java.util.regex.Matcher;
 public class UI7_BalanceInquiryTest extends BaseVoiceTest {
 
     /** Rohit Mehta, the dual-account (savings + current) customer used by default. */
-    private static final String BALANCE_INQUIRY_CUSTOMER_PHONE = "9898989898";
+    private static final String BALANCE_INQUIRY_CUSTOMER_PHONE = Constants.EXPECTED_CUSTOMER_MOBILE;
 
     /** Customer A (Rohit Mehta, CIF202602260005): savings + current. */
-    private static final String CUSTOMER_A_PHONE = "9898989898";
+    private static final String CUSTOMER_A_PHONE = Constants.EXPECTED_CUSTOMER_MOBILE;
     /** Customer B (Leena Kamat, CIF202602260042) — savings only, no loan, no beneficiary. */
-    private static final String CUSTOMER_B_PHONE = "9812341042";
+    private static final String CUSTOMER_B_PHONE = Constants.CUSTOMER_B_PHONE;
 
     /** Rows are independent turns on the same account, so they share one session. */
     @Override

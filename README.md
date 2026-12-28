@@ -104,10 +104,22 @@ flowchart TD
 
 ## Environments
 
+URLs and phone numbers are not kept in the repo. Create a file named `.env` in the project root with one `NAME=value` per line; git ignores it, so never commit it. An environment variable with the same name wins over the file.
+
+| Setting | What it is |
+|---|---|
+| `VB_STAGE_API_URL`, `VB_PROD_API_URL` | Banking API addresses |
+| `VB_STAGE_UI_URL`, `VB_DEV_UI_URL`, `VB_PROD_UI_URL` | Web app addresses |
+| `VB_CUSTOMER_A_PHONE` | Test customer with savings and current accounts |
+| `VB_CUSTOMER_B_PHONE`, `VB_CUSTOMER_C_PHONE` | Test customers with savings only |
+| `VB_PROD_VOICE_URL` | Load test only: prod voice address |
+| `VB_LOAD_PHONES` | Load test only: login numbers, comma-separated, at least one per user |
+| `VB_LOAD_OTP` | Load test only: OTP used to log in |
+
 | Environment | URL | How selected |
 |---|---|---|
-| `prod` | `http://98.93.75.232:9090` | `-Denv=prod` or default (no flag) |
-| `stage` | `http://3.111.41.3:9090` | `-Denv=stage` |
+| `prod` | `VB_PROD_API_URL` in `.env` | `-Denv=prod` or default (no flag) |
+| `stage` | `VB_STAGE_API_URL` in `.env` | `-Denv=stage` |
 
 ---
 
@@ -217,7 +229,12 @@ The `Jenkinsfile` in the repo root defines the pipeline.
 | `ENV` | `prod`, `stage` | `prod` |
 | `SUITE` | `smoke`, `regression` | — |
 
-**No Jenkins global environment variables required** — URLs are hardcoded in `Endpoints.java` and selected via `-Denv`.
+**Jenkins needs the settings listed under [Environments](#environments)**, in one of these ways:
+
+- keep a `.env` file on the server, outside the workspace, and set `VB_ENV_FILE` to its full path (Manage Jenkins > System > Global properties > Environment variables)
+- have your vault provide them as environment variables with the same names
+
+GitHub Actions reads them from repository secrets with the same names (Settings > Secrets and variables > Actions).
 
 **Auto-trigger** — dev teams call this after deployment:
 ```bash

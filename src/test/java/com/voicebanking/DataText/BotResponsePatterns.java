@@ -123,9 +123,9 @@ public class BotResponsePatterns {
     }
 
     public static class Loans {
-        // Confirmed for Customer A (Rohit Mehta, 9898989898): Home Loan (LN10005, active),
+        // Confirmed for Customer A (Rohit Mehta): Home Loan (LN10005, active),
         // Education Loan (LN20005, closed). Personal Loan confirmed for Customer C (Aniket More,
-        // 9812341041, LN10041, active) — same phrasing pattern as Home/Education throughout this
+        // LN10041, active) — same phrasing pattern as Home/Education throughout this
         // class, just a third loan-type name, so every (?:Home|Education|Personal) alternation below
         // includes it too.
         // "The outstanding amount on your Home Loan is Rs.800000.0"

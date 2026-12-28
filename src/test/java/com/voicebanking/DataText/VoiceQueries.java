@@ -94,7 +94,7 @@ public class VoiceQueries {
         public static final String READ_OUT_RECENT_TRANSACTIONS  = "Read out my recent transactions";
 
         // --- Loans — real loan types ---
-        // Confirmed for Customer A (Rohit Mehta, CIF202602260005, 9898989898): Home Loan (LN10005,
+        // Confirmed for Customer A (Rohit Mehta, CIF202602260005): Home Loan (LN10005,
         // active) and Education Loan (LN20005, closed). Used for the active trial rows in
         // UI9_LoanInquiryTest. Constant names below still say "_PERSONAL" for historical reasons —
         // only their spoken text changed to "education loan" — renaming the identifiers would churn

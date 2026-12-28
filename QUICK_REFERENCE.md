@@ -101,7 +101,7 @@ Jenkins `SUITE` currently offers `smoke`/`regression` only. To run just `botveri
 `UI12_MultilingualVoiceQueryTest`'s `@Test` methods carry `ui`/`smoke`/`multilingual` groups, not `regression` — so it's part of `testng.xml` but `-DtestGroups=regression` skips it. Run it with `-DtestGroups=multilingual` (or `ui`, or a plain `mvn clean test` with no group filter, which runs everything in `testng.xml` regardless of group).
 
 ### No Jenkins global vars required
-URLs are managed in `Endpoints.java` and selected via `-Denv` — no server-side configuration needed.
+URLs and phone numbers come from `.env` (settings are listed in README.md) or from environment variables, and are selected via `-Denv`.
 
 ---
 

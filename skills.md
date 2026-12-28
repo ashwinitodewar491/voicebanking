@@ -215,13 +215,13 @@ Assert.assertEquals(getBalance(...), balanceBefore, 0.01);
 
 ## Environment & URL Management
 
-URL is resolved automatically from `-Denv` Maven property:
+URLs and phone numbers live in `.env` (names are listed in README.md), never in code. Read them with `EnvConfig.get("NAME")`. The URL is resolved automatically from the `-Denv` Maven property:
 
 ```java
 // In Endpoints.java — already implemented
 public static String getBaseUrl() {
     String env = System.getProperty("env", System.getenv("ENV") != null ? System.getenv("ENV") : "prod");
-    return "stage".equalsIgnoreCase(env) ? BASE_URL_STAGE : BASE_URL_PROD;
+    return EnvConfig.get("stage".equalsIgnoreCase(env) ? "VB_STAGE_API_URL" : "VB_PROD_API_URL");
 }
 ```
 

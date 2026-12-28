@@ -29,7 +29,7 @@ public class UI9_LoanInquiryTest extends BaseVoiceTest {
 
     @Override
     protected String getLoginPhoneNumber() {
-        return "9898989898";
+        return Constants.EXPECTED_CUSTOMER_MOBILE;
     }
 
     @DataProvider(name = "voiceQueries")
