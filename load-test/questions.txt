@@ -1,0 +1,59 @@
+# One question per line, under the [language] it is spoken in. Lines starting with # are ignored.
+# Write "kind | question". The kind (savings, current, transactions or loans) tells the report which answer to
+# expect. A question without one is asked and timed, but its reply is not checked.
+# Keep this read-only: do NOT add money transfers, they change real balances in the test data.
+# Every language asks the same four things: savings balance, last five transactions, loans, current balance.
+
+[en]
+savings | What is my savings account balance?
+transactions | Show me my last five transactions.
+loans | What are my loan details?
+current | What is my current account balance?
+
+[hi]
+savings | मेरे सेविंग्स अकाउंट में कितना बैलेंस है?
+transactions | मुझे मेरे पिछले पाँच ट्रांज़ैक्शन दिखाइए।
+loans | मेरे लोन की जानकारी बताइए।
+current | मेरे करंट अकाउंट में कितना बैलेंस है?
+
+[ta]
+savings | என் சேமிப்புக் கணக்கில் எவ்வளவு இருப்பு உள்ளது?
+transactions | என்னுடைய கடைசி ஐந்து பரிவர்த்தனைகளைக் காட்டுங்கள்.
+loans | என் கடன் விவரங்களைச் சொல்லுங்கள்.
+current | என் நடப்புக் கணக்கில் எவ்வளவு இருப்பு உள்ளது?
+
+[kn]
+savings | ನನ್ನ ಉಳಿತಾಯ ಖಾತೆಯಲ್ಲಿ ಎಷ್ಟು ಬ್ಯಾಲೆನ್ಸ್ ಇದೆ?
+transactions | ನನ್ನ ಕೊನೆಯ ಐದು ವಹಿವಾಟುಗಳನ್ನು ತೋರಿಸಿ.
+loans | ನನ್ನ ಸಾಲದ ವಿವರಗಳನ್ನು ತಿಳಿಸಿ.
+current | ನನ್ನ ಕರೆಂಟ್ ಖಾತೆಯಲ್ಲಿ ಎಷ್ಟು ಬ್ಯಾಲೆನ್ಸ್ ಇದೆ?
+
+[te]
+savings | నా సేవింగ్స్ ఖాతాలో ఎంత బ్యాలెన్స్ ఉంది?
+transactions | నా చివరి ఐదు లావాదేవీలను చూపించండి.
+loans | నా లోన్ వివరాలు చెప్పండి.
+current | నా కరెంట్ ఖాతాలో ఎంత బ్యాలెన్స్ ఉంది?
+
+[ml]
+savings | എന്റെ സേവിംഗ്സ് അക്കൗണ്ടിൽ എത്ര ബാലൻസ് ഉണ്ട്?
+transactions | എന്റെ അവസാനത്തെ അഞ്ച് ഇടപാടുകൾ കാണിക്കൂ.
+loans | എന്റെ ലോൺ വിവരങ്ങൾ പറയൂ.
+current | എന്റെ കറന്റ് അക്കൗണ്ടിൽ എത്ര ബാലൻസ് ഉണ്ട്?
+
+[bn]
+savings | আমার সেভিংস অ্যাকাউন্টে কত টাকা আছে?
+transactions | আমার শেষ পাঁচটি লেনদেন দেখান।
+loans | আমার লোনের বিবরণ বলুন।
+current | আমার কারেন্ট অ্যাকাউন্টে কত টাকা আছে?
+
+[mr]
+savings | माझ्या बचत खात्यात किती शिल्लक आहे?
+transactions | माझे शेवटचे पाच व्यवहार दाखवा.
+loans | माझ्या कर्जाची माहिती सांगा.
+current | माझ्या चालू खात्यात किती शिल्लक आहे?
+
+[gu]
+savings | મારા સેવિંગ્સ એકાઉન્ટમાં કેટલું બેલેન્સ છે?
+transactions | મારા છેલ્લા પાંચ ટ્રાન્ઝેક્શન બતાવો.
+loans | મારી લોનની વિગતો જણાવો.
+current | મારા કરંટ એકાઉન્ટમાં કેટલું બેલેન્સ છે?

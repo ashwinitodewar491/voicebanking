@@ -1,5 +1,6 @@
 package com.voicebanking.tests.ui;
 
+import com.voicebanking.DataText.Constants;
 import com.voicebanking.DataText.VoiceQueries;
 import com.voicebanking.pages.HomePage;
 import com.voicebanking.tests.ui.base.BaseVoiceTest;
@@ -28,7 +29,7 @@ public class UI10_TransferMoneyTest extends BaseVoiceTest {
      * answer "Pooja Nair". */
     @Override
     protected String getLoginPhoneNumber() {
-        return "9898989898";
+        return Constants.EXPECTED_CUSTOMER_MOBILE;
     }
 
     @DataProvider(name = "voiceQueries")

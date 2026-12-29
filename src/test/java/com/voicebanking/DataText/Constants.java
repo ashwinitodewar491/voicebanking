@@ -1,5 +1,7 @@
 package com.voicebanking.DataText;
 
+import com.voicebanking.utils.EnvConfig;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +47,7 @@ public final class Constants {
     public static final String EXPECTED_CUSTOMER_ID = "CIF202602260005";
     public static final String EXPECTED_CUSTOMER_NAME = "Rohit Mehta";
     public static final String EXPECTED_CUSTOMER_EMAIL = "rohit.mehta@gmail.com";
-    public static final String EXPECTED_CUSTOMER_MOBILE = "9898989898";
+    public static final String EXPECTED_CUSTOMER_MOBILE = EnvConfig.get("VB_CUSTOMER_A_PHONE");
     public static final String EXPECTED_CUSTOMER_DOB = "1987-01-19";
 
     // Account Balance
@@ -166,17 +168,16 @@ public final class Constants {
 
     // --- Ground-truth cross-verification customers (UI7/UI8/UI9 known-customer rows) ---
 
-    // Customer B — Leena Kamat: savings-only, no loan, no beneficiary. Already used inline
-    // ("9812341042") by UI7/UI8/UI11; named here so cross-verification call sites don't repeat
-    // the literal.
+    // Customer B — Leena Kamat: savings-only, no loan, no beneficiary. Used by
+    // UI7/UI8/UI9 and the voice-registration tests.
     public static final String CUSTOMER_B_CUSTOMER_ID = "CIF202602260042";
-    public static final String CUSTOMER_B_PHONE = "9812341042";
+    public static final String CUSTOMER_B_PHONE = EnvConfig.get("VB_CUSTOMER_B_PHONE");
     public static final String CUSTOMER_B_SAVINGS_ACCOUNT_ID = "ACC202602260067";
 
     // Customer C — Aniket More: savings-only, one active PERSONAL_LOAN, one beneficiary (Priya
     // Singh).
     public static final String CUSTOMER_C_CUSTOMER_ID = "CIF202602260041";
-    public static final String CUSTOMER_C_PHONE = "9812341041";
+    public static final String CUSTOMER_C_PHONE = EnvConfig.get("VB_CUSTOMER_C_PHONE");
     public static final String CUSTOMER_C_SAVINGS_ACCOUNT_ID = "ACC202602260066";
     public static final String CUSTOMER_C_LOAN_ACCOUNT_ID = "LN10041";
 

@@ -1,0 +1,63 @@
+// Voice bot load test. Create a Pipeline job from this repo with Script Path: load-test/Jenkinsfile
+// Addresses, phone numbers and the OTP come from the server, not from here: see "Run it from Jenkins" in README.md
+pipeline {
+    agent any
+
+    options {
+        // Two runs on the same phone numbers would disconnect each other.
+        disableConcurrentBuilds()
+        timeout(time: 60, unit: 'MINUTES')
+    }
+
+    parameters {
+        choice(name: 'ENV', choices: ['stage', 'dev', 'prod'], description: 'Target environment')
+        booleanParam(name: 'ALLOW_PROD', defaultValue: false, description: 'Required for prod. Agree it with the dev/infra team first')
+        string(name: 'USERS', defaultValue: '3', description: 'Users talking at the same time. Each needs its own number in VB_LOAD_PHONES')
+        string(name: 'DURATION', defaultValue: '300', description: 'Seconds during which new questions are asked')
+        string(name: 'RAMP_UP', defaultValue: '20', description: 'Seconds over which the users are started')
+        string(name: 'TURNS', defaultValue: '4', description: 'Questions per session')
+        string(name: 'LANGUAGES', defaultValue: 'all', description: 'all, or a list such as en,hi,ta')
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Set up Python') {
+            steps {
+                bat '''
+                if not exist load-test\\.venv\\Scripts\\python.exe python -m venv load-test\\.venv || exit /b 1
+                load-test\\.venv\\Scripts\\python -m pip install --quiet --disable-pip-version-check -r load-test\\requirements.txt || exit /b 1
+                '''
+            }
+        }
+
+        stage('Run load test') {
+            steps {
+                bat "load-test\\.venv\\Scripts\\python -u load-test\\voice_load_test.py --env ${params.ENV} ${params.ALLOW_PROD ? '--allow-prod' : ''} --users ${params.USERS} --duration ${params.DURATION} --ramp-up ${params.RAMP_UP} --turns ${params.TURNS} --languages \"${params.LANGUAGES}\" --output target\\voice-load\\jenkins"
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: 'target/voice-load/jenkins/**', allowEmptyArchive: true
+
+            // Misunderstood, wrong and missing replies are test failures, so they mark the build UNSTABLE.
+            junit allowEmptyResults: true, testResults: 'target/voice-load/jenkins/junit.xml'
+
+            // Requires: HTML Publisher Plugin
+            publishHTML(target: [
+                allowMissing         : true,
+                alwaysLinkToLastBuild: true,
+                keepAll              : true,
+                reportDir            : 'target/voice-load/jenkins',
+                reportFiles          : 'report.html',
+                reportName           : 'Voice Load Test Report'
+            ])
+        }
+    }
+}

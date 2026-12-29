@@ -23,7 +23,7 @@ public class UI8_TransactionHistoryTest extends BaseVoiceTest {
     /** Rohit Mehta: seeded transaction history on both savings and current. */
     @Override
     protected String getLoginPhoneNumber() {
-        return "9898989898";
+        return Constants.EXPECTED_CUSTOMER_MOBILE;
     }
 
     @DataProvider(name = "voiceQueries")
@@ -176,13 +176,13 @@ public class UI8_TransactionHistoryTest extends BaseVoiceTest {
 
             // {queryName, query, expectedKeywords, assertionPattern, disambiguationAccount, phoneNumber, accountId}
             {"Customer A Savings Transactions", VoiceQueries.English.SAVINGS_TRANSACTIONS,
-                    new String[]{"transaction", "savings"}, BotResponsePatterns.Transactions.ENTRY, null, "9898989898",
+                    new String[]{"transaction", "savings"}, BotResponsePatterns.Transactions.ENTRY, null, Constants.EXPECTED_CUSTOMER_MOBILE,
                     Constants.EXPECTED_ACCOUNT_ID},
             {"Customer A Current Transactions", VoiceQueries.English.CURRENT_TRANSACTIONS,
-                    new String[]{"transaction", "current"}, BotResponsePatterns.Transactions.ENTRY, null, "9898989898",
+                    new String[]{"transaction", "current"}, BotResponsePatterns.Transactions.ENTRY, null, Constants.EXPECTED_CUSTOMER_MOBILE,
                     Constants.CUSTOMER_A_CURRENT_ACCOUNT_ID},
             {"Customer B Savings Transactions", VoiceQueries.English.SAVINGS_TRANSACTIONS,
-                    new String[]{"transaction", "savings"}, BotResponsePatterns.Transactions.ENTRY_OR_NO_RESULTS, null, "9812341042",
+                    new String[]{"transaction", "savings"}, BotResponsePatterns.Transactions.ENTRY_OR_NO_RESULTS, null, Constants.CUSTOMER_B_PHONE,
                     Constants.CUSTOMER_B_SAVINGS_ACCOUNT_ID},
             {"Customer C Savings Transactions", VoiceQueries.English.SAVINGS_TRANSACTIONS,
                     new String[]{"transaction", "savings"}, BotResponsePatterns.Transactions.ENTRY_OR_NO_RESULTS, null, Constants.CUSTOMER_C_PHONE,

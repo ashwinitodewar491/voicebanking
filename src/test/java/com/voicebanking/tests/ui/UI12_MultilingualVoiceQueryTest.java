@@ -1,6 +1,7 @@
 package com.voicebanking.tests.ui;
 
 import com.microsoft.playwright.*;
+import com.voicebanking.DataText.Constants;
 import com.voicebanking.DataText.Endpoints;
 import com.voicebanking.DataText.MultilingualVoiceQueries;
 import com.voicebanking.pages.*;
@@ -136,7 +137,7 @@ public class UI12_MultilingualVoiceQueryTest {
         WelcomePage welcomePage = new WelcomePage(page, Endpoints.getUiBaseUrl());
         welcomePage.navigate();
         welcomePage.dismissPwaPopupIfPresent();
-        welcomePage.enterPhoneNumber("9898989898");
+        welcomePage.enterPhoneNumber(Constants.EXPECTED_CUSTOMER_MOBILE);
         welcomePage.clickSendOtp();
 
         OtpPage otpPage = new OtpPage(page);

@@ -1,47 +1,34 @@
 package com.voicebanking.DataText;
 
+import com.voicebanking.utils.EnvConfig;
+
+/** Base URLs come from the environment or .env, see {@link EnvConfig}. */
 public final class Endpoints {
 
     private Endpoints() {
     }
 
-    public static final String BASE_URL_PROD
-            = "http://98.93.75.232:9090";
-
-    public static final String BASE_URL_STAGE
-            = "http://3.111.41.3:9090";
-
-    public static final String UI_BASE_URL_STAGE
-            = "https://voicebank-stage.joshsoftware.com";
-
-    public static final String UI_BASE_URL_PROD
-            = "https://voicebank.joshsoftware.com";
-
-    // UI-only environment — no API base URL given for dev yet, so getBaseUrl() still falls back
-    // to prod for -Denv=dev. Fine for now since this was added specifically for UI testing.
-    public static final String UI_BASE_URL_DEV
-            = "https://voicebank-dev.joshsoftware.com";
-
     private static String resolveEnv() {
         return System.getProperty("env", System.getenv("ENV") != null ? System.getenv("ENV") : "prod");
     }
 
+    /** There is no API address for dev, so -Denv=dev uses prod here. */
     public static String getBaseUrl() {
         String env = resolveEnv();
-        return "stage".equalsIgnoreCase(env) ? BASE_URL_STAGE : BASE_URL_PROD;
+        return EnvConfig.get("stage".equalsIgnoreCase(env) ? "VB_STAGE_API_URL" : "VB_PROD_API_URL");
     }
 
     /** Base URL for ground-truth API calls. Resolves to stage unless -Denv=prod is set explicitly. */
     public static String getGroundTruthApiBaseUrl() {
         String env = resolveEnv();
-        return "prod".equalsIgnoreCase(env) ? BASE_URL_PROD : BASE_URL_STAGE;
+        return EnvConfig.get("prod".equalsIgnoreCase(env) ? "VB_PROD_API_URL" : "VB_STAGE_API_URL");
     }
 
     public static String getUiBaseUrl() {
         String env = resolveEnv();
-        if ("stage".equalsIgnoreCase(env)) return UI_BASE_URL_STAGE;
-        if ("dev".equalsIgnoreCase(env)) return UI_BASE_URL_DEV;
-        return UI_BASE_URL_PROD;
+        if ("stage".equalsIgnoreCase(env)) return EnvConfig.get("VB_STAGE_UI_URL");
+        if ("dev".equalsIgnoreCase(env)) return EnvConfig.get("VB_DEV_UI_URL");
+        return EnvConfig.get("VB_PROD_UI_URL");
     }
 
     public static final String ACCOUNT_LIST

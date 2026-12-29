@@ -43,6 +43,15 @@ jobs:
     env:
       RUN_ENV: ${{ github.event.inputs.env || 'stage' }}
       RUN_SUITE: ${{ github.event.inputs.suite || 'smoke' }}
+      # Repository secrets, listed in README.md.
+      VB_STAGE_API_URL: ${{ secrets.VB_STAGE_API_URL }}
+      VB_PROD_API_URL: ${{ secrets.VB_PROD_API_URL }}
+      VB_STAGE_UI_URL: ${{ secrets.VB_STAGE_UI_URL }}
+      VB_DEV_UI_URL: ${{ secrets.VB_DEV_UI_URL }}
+      VB_PROD_UI_URL: ${{ secrets.VB_PROD_UI_URL }}
+      VB_CUSTOMER_A_PHONE: ${{ secrets.VB_CUSTOMER_A_PHONE }}
+      VB_CUSTOMER_B_PHONE: ${{ secrets.VB_CUSTOMER_B_PHONE }}
+      VB_CUSTOMER_C_PHONE: ${{ secrets.VB_CUSTOMER_C_PHONE }}
 
     steps:
       - name: Checkout

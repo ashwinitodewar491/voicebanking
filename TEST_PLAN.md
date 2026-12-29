@@ -94,7 +94,7 @@ mvn clean test -DtestGroups=api
 | `staging` | Jenkins global var `STAGING_API_URL` | QA validation after deploy |
 | `prod` | Jenkins global var `PROD_API_URL` | Prod smoke after release |
 
-`API_BASE_URL` env var is set by Jenkins and read by `BaseApiPage.setUp()`. Fallback is `Endpoints.BASE_URL_PROD` when running locally without the env var.
+`BaseApiPage.setUp()` gets the address from `Endpoints.getBaseUrl()`, which picks it by `-Denv` from `.env` or the environment variables.
 
 ### 2.5 Key Design Decisions
 
@@ -135,8 +135,7 @@ DevOps must configure these in **Manage Jenkins → Configure System → Global 
 
 | Variable | Example Value |
 |---|---|
-| `STAGING_API_URL` | `http://staging-server:9090` |
-| `PROD_API_URL` | `http://98.93.75.232:9090` |
+| `VB_ENV_FILE` | Full path of a `.env` file on the server, with the settings listed in README.md |
 
 ### 3.4 Test Reports
 

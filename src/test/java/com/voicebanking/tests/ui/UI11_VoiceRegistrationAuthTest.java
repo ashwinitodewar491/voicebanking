@@ -10,6 +10,7 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Playwright;
+import com.voicebanking.DataText.Constants;
 import com.voicebanking.DataText.BotResponsePatterns;
 import com.voicebanking.DataText.Endpoints;
 import com.voicebanking.DataText.VoiceQueries;
@@ -111,7 +112,7 @@ public class UI11_VoiceRegistrationAuthTest extends BasePage {
         WelcomePage welcomePage = new WelcomePage(page, Endpoints.getUiBaseUrl());
         welcomePage.navigate();
         welcomePage.dismissPwaPopupIfPresent();
-        welcomePage.enterPhoneNumber("9812341042");
+        welcomePage.enterPhoneNumber(Constants.CUSTOMER_B_PHONE);
         welcomePage.clickSendOtp();
 
         OtpPage otpPage = new OtpPage(page);
