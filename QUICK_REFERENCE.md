@@ -7,6 +7,9 @@
 | Java (Eclipse Temurin) | 21 | Set `JAVA_HOME` to JDK 21 path |
 | Maven | 3.8+ | `mvn -version` to verify |
 | Git | Any | For source checkout |
+| `edge-tts`, `ffmpeg` | Any | On PATH, for voice tests (`pip install edge-tts`) |
+| Python | 3.11+ | Load test only, see `load-test/README.md` |
+| `.env` | — | In the project root, with the settings listed in README.md → Environments. Never commit it |
 
 ---
 
@@ -19,16 +22,16 @@ mvn clean test
 
 ### Run by group
 ```bash
-# Smoke only — fast sanity check (API1, API2, API3, API6)
+# Smoke only — quick check (32 methods: some from every API and UI class)
 mvn clean test -DtestGroups=smoke
 
-# Full regression — all 9 APIs (21 test methods) + all UI classes
+# Full regression — all 9 APIs (60 test methods) + all UI classes except UI12
 mvn clean test -DtestGroups=regression
 
 # All API tests
 mvn clean test -DtestGroups=api
 
-# All UI tests (UI1-UI12) — note: -Dtest=SomeClass below bypasses testng.xml/groups entirely
+# All UI tests (UI1-UI15) — note: -Dtest=SomeClass below bypasses testng.xml/groups entirely
 mvn clean test -DtestGroups=ui
 
 # Voice balance/transaction-history/loan-inquiry bot-response regression suites (UI7, UI8, UI9)
@@ -37,9 +40,21 @@ mvn clean test -DtestGroups=botverification
 # Voice transfer-money bot-response regression suite (UI10)
 mvn clean test -DtestGroups=botverificationTransferMoney
 
-# Multilingual voice queries (UI12) — NOT included in -DtestGroups=regression, run explicitly
+# Multilingual voice queries (UI12, plus some UI13 and UI15) — UI12 is NOT in -DtestGroups=regression
 mvn clean test -DtestGroups=multilingual
+
+# Voice-print security checks (UI13, UI14, UI15)
+mvn clean test -DtestGroups=security
+
+# Error and rejection cases (API + UI13, UI15)
+mvn clean test -DtestGroups=negative
 ```
+
+### Voice bot load test
+```powershell
+load-test\.venv\Scripts\python load-test\voice_load_test.py --env stage --users 5 --duration 150 --languages "en,hi"
+```
+Setup and options: `load-test/README.md`. Each run deletes the previous run's reports. Don't run it at the same time as the UI tests.
 
 ### Run a UI test headed (visible browser)
 ```bash
@@ -83,7 +98,7 @@ mvn clean install -DskipTests
 
 ### Manual trigger (from Jenkins UI)
 1. Open the automation job → **Build with Parameters**
-2. Set `ENV` = `staging` or `prod`
+2. Set `ENV` = `stage` or `prod`
 3. Set `SUITE` = `smoke` or `regression`
 4. Click **Build**
 
@@ -91,17 +106,17 @@ mvn clean install -DskipTests
 
 | ENV | SUITE | What runs |
 |---|---|---|
-| stage | smoke | API1, API2, API3, API6 + fast UI subsets (UI7–UI11) — quick sanity |
+| stage | smoke | Some tests from every API and UI class (32 methods) — quick check |
 | stage | regression | All 9 APIs + all UI classes except UI12 (see note below) |
-| prod | smoke | API1, API2, API3, API6 + fast UI subsets (UI7–UI11) — prod sanity |
+| prod | smoke | Same as stage smoke, against prod |
 | prod | regression | All 9 APIs + all UI classes except UI12 (see note below) |
 
 Jenkins `SUITE` currently offers `smoke`/`regression` only. To run just `botverification`, `botverificationTransferMoney`, `multilingual`, or `ui` via CI, trigger manually with e.g. `mvn clean test -DtestGroups=botverification` (or add it as a Jenkins `SUITE` choice — see Jenkinsfile).
 
-`UI12_MultilingualVoiceQueryTest`'s `@Test` methods carry `ui`/`smoke`/`multilingual` groups, not `regression` — so it's part of `testng.xml` but `-DtestGroups=regression` skips it. Run it with `-DtestGroups=multilingual` (or `ui`, or a plain `mvn clean test` with no group filter, which runs everything in `testng.xml` regardless of group).
+`UI12_MultilingualVoiceQueryTest`'s `@Test` methods carry `ui`/`smoke`/`multilingual`/`localeSwitchCheck` groups, not `regression` — so it's part of `testng.xml` but `-DtestGroups=regression` skips it. Run it with `-DtestGroups=multilingual` (or `ui`, or a plain `mvn clean test` with no group filter, which runs everything in `testng.xml` regardless of group).
 
-### No Jenkins global vars required
-URLs and phone numbers come from `.env` (settings are listed in README.md) or from environment variables, and are selected via `-Denv`.
+### Settings Jenkins needs
+URLs and phone numbers come from `.env` (settings are listed in README.md) or from environment variables, and are selected via `-Denv`. On Jenkins, set `VB_ENV_FILE` to the full path of a `.env` file on the server, or have the vault provide the settings as environment variables.
 
 ---
 
@@ -109,17 +124,21 @@ URLs and phone numbers come from `.env` (settings are listed in README.md) or fr
 
 | API | Test Class | Groups | Test Count |
 |---|---|---|---|
-| 1 — Account List | API1_GetAccountListTest | smoke, regression, api | 2 |
-| 2 — Customer Info | API2_GetCustomerInfoTest | smoke, regression, api | 2 |
-| 3 — Account Balance | API3_GetAccountBalanceTest | smoke, regression, api | 2 |
-| 4 — Beneficiaries | API4_GetBeneficiariesListTest | regression, api | 3 |
-| 5 — Transactions | API5_GetTransactionsListTest | regression, api | 3 |
-| 6 — Transfer Money | API6_TransferMoneyTest | smoke, regression, api | 1 |
-| 8 — Loan Statement | API8_GetLoanStatementTest | regression, api | 2 |
-| 9 — Loan Overdue | API9_GetLoanOverdueDetailsTest | regression, api | 2 |
-| 10 — Loan Summary | API10_GetLoanSummaryListTest | regression, api | 4 |
+| API | Test Class | Test Count | Of which smoke | Of which negative |
+|---|---|---|---|---|
+| 1 — Account List | API1_GetAccountListTest | 5 | 2 | 3 |
+| 2 — Customer Info | API2_GetCustomerInfoTest | 5 | 2 | 3 |
+| 3 — Account Balance | API3_GetAccountBalanceTest | 6 | 2 | 4 |
+| 4 — Beneficiaries | API4_GetBeneficiariesListTest | 6 | 1 | 3 |
+| 5 — Transactions | API5_GetTransactionsListTest | 10 | 1 | 4 |
+| 6 — Transfer Money | API6_TransferMoneyTest | 7 | 1 | 6 |
+| 8 — Loan Statement | API8_GetLoanStatementTest | 9 | 1 | 4 |
+| 9 — Loan Overdue | API9_GetLoanOverdueDetailsTest | 5 | 1 | 3 |
+| 10 — Loan Summary | API10_GetLoanSummaryListTest | 7 | 1 | 3 |
 
-**Smoke total: 7 methods | Regression/API total: 21 methods**
+Every API test is in `regression` and `api` (except `API1.testValidateAccountDetails`, which has no `api` group yet).
+
+**Smoke total: 12 methods | Regression total: 60 methods**
 
 ---
 
@@ -138,9 +157,14 @@ URLs and phone numbers come from `.env` (settings are listed in README.md) or fr
 | UI9_LoanInquiryTest | ui, regression, botverification | 76 voice loan-inquiry queries, incl. which-loan disambiguation and a "what would you like to know" detail-category walk (EMI/tenure/interest/outstanding/next-EMI-due/loan-amount) in one conversation; shared browser session across rows |
 | UI10_TransferMoneyTest | ui, regression, botverificationTransferMoney | Voice money-transfer queries |
 | UI11_VoiceRegistrationAuthTest | ui, regression, smoke | Registered-voice vs. mismatched-voice balance-query authorization |
-| UI12_MultilingualVoiceQueryTest | ui, multilingual (not regression) | Non-English voice queries |
+| UI12_MultilingualVoiceQueryTest | ui, smoke, multilingual, localeSwitchCheck (not regression) | Hindi and Bengali voice queries |
+| UI13_VoiceRegistrationNaturalVariationTest | ui, regression, smoke, negative, security, botverification, multilingual | Same voice with pitch, pace, volume and audio effects changed: which variations still pass |
+| UI14_VoicePrintCrossAccountTest | ui, regression, smoke, security | One customer's voice must not unlock another customer's balance |
+| UI15_VoicePrintTransferAuthTest | ui, regression, smoke, negative, security, multilingual | Whether voice auth guards starting a transfer (customer with no beneficiary, so no money moves) |
 
-**UI/voice total: 12 test classes**
+UI7–UI9 also each have one `sanity` test, used by the GitHub Actions run.
+
+**UI/voice total: 15 test classes, 71 test methods**
 
 ---
 
@@ -150,12 +174,15 @@ URLs and phone numbers come from `.env` (settings are listed in README.md) or fr
 voicebanking/
 ├── src/test/java/com/voicebanking/
 │   ├── DataText/
-│   │   ├── Constants.java          # API test data (IDs, expected values)
-│   │   ├── Endpoints.java          # API endpoint paths + base URLs + UI base URL
-│   │   ├── VoiceQueries.java       # Spoken query text for voice tests
+│   │   ├── Constants.java          # Test data (IDs, expected values); phone numbers come from .env
+│   │   ├── Endpoints.java          # API endpoint paths; API and UI addresses come from .env
+│   │   ├── VoiceQueries.java, MultilingualVoiceQueries.java # Spoken query text for voice tests
 │   │   └── BotResponsePatterns.java # Regex patterns for bot responses
 │   ├── utils/
-│   │   ├── APIClient.java          # Playwright HTTP wrapper
+│   │   ├── EnvConfig.java          # Reads settings from environment variables, then .env
+│   │   ├── APIClient.java          # HTTP client for API tests
+│   │   ├── GroundTruthApi.java     # API values UI tests compare the bot's answers with
+│   │   ├── VoiceEnrollment.java, tts/ # Voice registration steps; voice variations and audio effects
 │   │   ├── TtsUtil.java            # Generates/deletes WAV files for fake-mic voice input
 │   │   ├── SessionEndedTracker.java # Counts + timestamps "Session Ended" recoveries across a run
 │   │   └── NoResponseTracker.java  # Counts + timestamps blank/stuck-Processing bot responses across a run
@@ -181,7 +208,10 @@ voicebanking/
 │       ├── UI9_LoanInquiryTest.java           # Voice loan-inquiry regression suite
 │       ├── UI10_TransferMoneyTest.java        # Voice transfer-money regression suite
 │       ├── UI11_VoiceRegistrationAuthTest.java # Registered-voice vs. mismatched-voice auth check
-│       └── UI12_MultilingualVoiceQueryTest.java # Non-English voice queries
+│       ├── UI12_MultilingualVoiceQueryTest.java # Hindi and Bengali voice queries
+│       └── UI13_... UI14_... UI15_...           # Voice-print security checks
+├── load-test/                      # Voice bot load test (Python) + its own Jenkinsfile
+├── .env                            # Your URLs and phone numbers (git-ignored)
 ├── testng.xml                      # Suite definition (all API + UI classes)
 ├── Jenkinsfile                     # CI pipeline (ENV + SUITE params)
 ├── pom.xml                         # Maven config (Java 21, TestNG, Playwright)
@@ -213,13 +243,13 @@ voicebanking/
 
 ## Test Data
 
-| Data | Value |
+Customer IDs, account IDs and expected values are in `DataText/Constants.java`. Phone numbers are in `.env`:
+
+| Setting | Customer |
 |---|---|
-| Customer ID | `CIF202602260001` |
-| Savings Account ID | `ACC202602260001` |
-| Transaction Account ID | `ACC202602260006` |
-| Loan Account ID | `LN10001` |
-| Customer Name | `Amit Sharma` |
+| `VB_CUSTOMER_A_PHONE` | Savings and current accounts, two loans. Used unregistered by the voice query suites |
+| `VB_CUSTOMER_B_PHONE` | Savings only, no loans. Used by the voice-print tests |
+| `VB_CUSTOMER_C_PHONE` | Savings only. Used by the voice-print tests |
 
 ---
 
@@ -282,7 +312,9 @@ After each pipeline run:
 Install at: **Manage Jenkins → Plugins → Available plugins** → search `HTML Publisher`
 
 ### Jenkins Global Environment Variables
-None required — URLs are managed in `Endpoints.java`.
+| Variable | Value |
+|---|---|
+| `VB_ENV_FILE` | Full path of a `.env` file on the server, with the settings listed in README.md. Or have the vault provide each setting as an environment variable |
 
 ---
 
@@ -290,6 +322,7 @@ None required — URLs are managed in `Endpoints.java`.
 
 | Issue | Cause | Fix |
 |---|---|---|
+| `VB_... is not set. Add it to .env` | `.env` missing, or a setting not in it | Create `.env` in the project root with the settings in README.md → Environments, or set `VB_ENV_FILE` |
 | `Connection refused` | API server not running | Start the server or check the URL |
 | `apiClient is null / NPE` | `@BeforeMethod` not running during group filter | Ensure `@BeforeMethod(alwaysRun = true)` in BaseApiPage |
 | `Cannot run program "sh"` | Jenkins on Windows using Linux shell command | Jenkinsfile uses `bat`, not `sh` |
@@ -340,5 +373,5 @@ None required — URLs are managed in `Endpoints.java`.
 1. Create `src/test/java/com/voicebanking/tests/ui/UIxx_DescriptionTest.java`
 2. Extend `BasePage` (not `BaseVoiceTest` — that's for voice-driven flows only)
 3. Add test methods with `groups = {"ui", "regression"}`
-4. Add the class to `testng.xml`
+4. Add the class to `testng.xml` (see `.claude/skills/register-new-test-class/SKILL.md`)
 5. Run: `mvn test -Dtest=UIxx_DescriptionTest`

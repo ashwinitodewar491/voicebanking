@@ -39,22 +39,32 @@ the one thing it can never catch is "did I forget to register this class."
    `testng.xml`'s suite-level `<listener>` tag, which Surefire silently skips for any
    `-Dtest=`-scoped run. Without this, `-Dtest=YourNewClass` runs never populate
    `SessionEndedTracker`/`NoResponseTracker`/ExtentReports even though the full-suite run would.
-3. **Give every `@Test` a `description = "..."`.** `SurefireReportParser.lookupTestDescription`
+3. **Give every `@Test` the base groups.** API tests: `api` + `regression` (plus `smoke` or
+   `negative` where they apply). UI tests: `ui` + `regression` (plus `smoke`, `negative`,
+   `security`, `botverification`, `multilingual` where they apply). A test without `regression`
+   never runs in the nightly/Jenkins regression job; one without `api`/`ui` is missed by
+   `-DtestGroups=api`/`ui`. The group list is in README.md → Test Groups.
+4. **Give every `@Test` a `description = "..."`.** `SurefireReportParser.lookupTestDescription`
    reads it via reflection for the dashboard row; a method with no description just falls back to
    its bare method name there.
-4. **If the class enrolls a real voiceprint** (anything modeled on
+5. **If the class enrolls a real voiceprint** (anything modeled on
    `UI11_VoiceRegistrationAuthTest`/`UI13_VoiceRegistrationNaturalVariationTest`), remove it again
    in a `finally`/`@AfterClass` block, and prefer the already-sanctioned clean accounts (Leena
    Kamat `CUSTOMER_B_*`, Aniket More `CUSTOMER_C_*` in `Constants.java`) over an account other
    suites assume is *unregistered* (e.g. Rohit Mehta, used unregistered by
    `BaseVoiceTest`-derived suites). A voiceprint left behind on the wrong account makes an
    unrelated suite's queries start failing with a spurious "Not Authorised" the next time it runs.
-5. **Verify two ways, not one:**
+6. **Verify two ways, not one:**
    - `mvn test -Dtest=YourNewClass -Denv=stage` — fast iteration, proves the test logic itself
      works.
    - `mvn test -DtestGroups=<one of its groups> -Denv=stage` (no `-Dtest=`) — proves `testng.xml`
      wiring is actually correct, since this is the same code path CI and a full local run use.
      Skipping this step is exactly how a class ships "working" but invisible to the dashboard/CI.
-6. Re-run `mvn test` (or check the last line of its output) and confirm
+7. Re-run `mvn test` (or check the last line of its output) and confirm
    `target/dashboard-report/index.html`'s `[Dashboard] Total:` count includes the new class's test
    methods.
+8. **Update the docs in the same change:** the class tables and counts in README.md,
+   QUICK_REFERENCE.md and TEST_PLAN.md, and `skills.md` if the class adds a new kind of rule.
+
+This skill is only for TestNG classes. The Python load test in `load-test/` is not run by Maven or
+`testng.xml`; it has its own Jenkinsfile.
