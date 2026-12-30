@@ -1,7 +1,9 @@
 # Voice Banking — Automation Suite
 
-API and UI test automation for the Voice Banking platform.  
-**Current coverage: 9 APIs (21 test methods) + 12 UI/voice screens (incl. voice regression suites for balance, transaction history, loan inquiry, and money transfer), 2 environments (stage + prod).**
+API, UI/voice and load test automation for the Voice Banking platform.  
+**Current coverage: 9 APIs (60 test methods) + 15 UI/voice test classes (71 test methods), stage and prod (dev for UI only), plus a load test for the voice bot ([load-test/README.md](load-test/README.md)).**
+
+> Before the first run, create `.env` in the project root (see [Environments](#environments)). Without it, tests stop with a message naming the missing setting.
 
 ---
 
@@ -39,7 +41,7 @@ mvn clean test -Dtest=UI9_LoanInquiryTest -Dheadless=false -Denv=stage -DtestGro
 > `-Dtest=SomeClass` bypasses `testng.xml` entirely (Surefire builds its own ad-hoc suite), so a
 > plain `mvn clean test` with no `-Dtest` is the only way to run everything in `testng.xml`,
 > including `UI12_MultilingualVoiceQueryTest` — its own `@Test` groups don't include
-> `regression`, only `ui`/`smoke`/`multilingual`, so `-DtestGroups=regression` alone skips it.
+> `regression`, only `ui`/`smoke`/`multilingual`/`localeSwitchCheck`, so `-DtestGroups=regression` alone skips it.
 
 ---
 
@@ -49,10 +51,14 @@ mvn clean test -Dtest=UI9_LoanInquiryTest -Dheadless=false -Denv=stage -DtestGro
 |---|---|---|
 | Language | Java (Eclipse Temurin) | 21 |
 | Build | Maven | 3.8+ |
-| Test Framework | TestNG | 7.x |
-| HTTP Client | Java `java.net.http.HttpClient` | 21 built-in |
+| Test Framework | TestNG | 7.11 |
+| HTTP Client (API tests) | Java `java.net.http.HttpClient`, via `APIClient` | 21 built-in |
+| Browser (UI tests) | Playwright for Java, Chromium | 1.50 |
+| Speech for voice tests | `edge-tts` + `ffmpeg` | — |
 | JSON Parsing | Jackson Databind | 2.16.0 |
-| CI/CD | Jenkins Declarative Pipeline | — |
+| Reports | Extent Reports + own dashboard (`src/main/java/.../report`) | 5.1 |
+| Voice load test | Python 3, `aiortc`, `edge-tts` | see `load-test/requirements.txt` |
+| CI/CD | Jenkins Declarative Pipeline, GitHub Actions | — |
 
 ---
 
@@ -69,10 +75,10 @@ flowchart TD
     G --> H["TestNG Runner\ndiscovers annotated test methods"]
     H --> I["BaseApiPage\n@BeforeMethod alwaysRun=true\nnew APIClient(Endpoints.getBaseUrl())"]
     I --> J{Group Selected}
-    J -->|smoke| K["7 tests\nAPI1 API2 API3 API6"]
-    J -->|regression| L["21 tests\nAll 9 APIs"]
+    J -->|smoke| K["12 API tests\n+ a quick subset of every UI class"]
+    J -->|regression| L["60 API tests\n+ UI tests"]
     J -->|api| L
-    K --> M["APIClient\nPlaywright APIRequestContext\nHTTP POST to API server"]
+    K --> M["APIClient\njava.net.http.HttpClient\nHTTP POST to API server"]
     L --> M
     M --> N["API Server\nstaging or prod"]
     N --> O[JSON Response]
@@ -90,15 +96,21 @@ flowchart TD
 
 ## Test Groups
 
+Counts are test methods; a data-driven method runs once per row.
+
 | Group | Tests | Purpose |
 |---|---|---|
-| `smoke` | API1, API2, API3, API6 + a fast subset from every UI class (UI7–UI11) | Quick sanity after any deploy |
-| `regression` | 21 API methods + all UI classes except UI12 (see note above) | Full regression |
-| `api` | 21 methods (all 9 APIs) | Run all API tests |
-| `ui` | UI1–UI12 | Run all UI tests, including UI12 |
-| `botverification` | UI7 (44 balance queries) + UI8 (transaction-history queries) + UI9 (loan queries) | Voice/bot-response regression suites |
-| `botverificationTransferMoney` | UI10 — transfer-money voice queries | Transfer-money voice regression suite |
-| `multilingual` | UI12 — non-English voice queries | Multilingual voice regression suite (not part of `regression`) |
+| `smoke` | 32: at least one from every API class and every UI class | Quick check after any deploy |
+| `sanity` | 3: one each from UI7, UI8, UI9 | Smallest voice check (GitHub Actions only) |
+| `regression` | 121: all API tests + all UI classes except UI12 | Full regression |
+| `api` | 59: all API tests except `API1.testValidateAccountDetails`, which is missing the group | All API tests |
+| `ui` | 70: UI1–UI15, except UI12's locale-switch check | All UI tests |
+| `negative` | 40: API error cases + UI13, UI15 | Invalid input and rejection cases |
+| `security` | 5: UI13, UI14, UI15 | Voice-print authorization |
+| `botverification` | 23: UI7, UI8, UI9 + UI13 | Voice/bot-response suites |
+| `botverificationTransferMoney` | 2: UI10 | Transfer-money voice suite |
+| `multilingual` | 6: UI12, UI13, UI15 | Non-English voice queries |
+| `localeSwitchCheck` | 1: UI12 | Temporary check of language switching |
 
 ---
 
@@ -116,10 +128,13 @@ URLs and phone numbers are not kept in the repo. Create a file named `.env` in t
 | `VB_LOAD_PHONES` | Load test only: login numbers, comma-separated, at least one per user |
 | `VB_LOAD_OTP` | Load test only: OTP used to log in |
 
-| Environment | URL | How selected |
-|---|---|---|
-| `prod` | `VB_PROD_API_URL` in `.env` | `-Denv=prod` or default (no flag) |
-| `stage` | `VB_STAGE_API_URL` in `.env` | `-Denv=stage` |
+| Environment | API address | UI address | How selected |
+|---|---|---|---|
+| `prod` | `VB_PROD_API_URL` | `VB_PROD_UI_URL` | `-Denv=prod`, or no flag at all |
+| `stage` | `VB_STAGE_API_URL` | `VB_STAGE_UI_URL` | `-Denv=stage` |
+| `dev` | none, uses prod | `VB_DEV_UI_URL` | `-Denv=dev` |
+
+With no `-Denv`, tests run against **prod**. Pass `-Denv=stage` for anything that changes data, such as UI10's transfers.
 
 ---
 
@@ -129,15 +144,22 @@ URLs and phone numbers are not kept in the repo. Create a file named `.env` in t
 voicebanking/
 ├── src/test/java/com/voicebanking/
 │   ├── DataText/
-│   │   ├── Constants.java          # API test data, expected values
-│   │   ├── Endpoints.java          # API paths + base URLs, UI base URL
-│   │   ├── VoiceQueries.java       # Spoken query text for voice tests
+│   │   ├── Constants.java          # Test data, expected values; phone numbers come from .env
+│   │   ├── Endpoints.java          # API paths; picks API and UI addresses from .env by -Denv
+│   │   ├── VoiceQueries.java       # Spoken query text for voice tests (English)
+│   │   ├── MultilingualVoiceQueries.java # Hindi and Bengali queries for UI12
 │   │   └── BotResponsePatterns.java # Regex patterns for bot responses (Balance, Transactions, Loans)
+│   ├── listeners/TestListener.java # Extent report, trackers
 │   ├── utils/
-│   │   ├── APIClient.java          # Playwright HTTP wrapper
-│   │   ├── TtsUtil.java            # Generates/deletes WAV files for fake-mic voice input
+│   │   ├── EnvConfig.java          # Reads settings from environment variables, then .env
+│   │   ├── APIClient.java          # HTTP client for API tests
+│   │   ├── GroundTruthApi.java     # API values that UI tests compare the bot's answer with
+│   │   ├── TtsUtil.java, tts/      # Generates WAV files for fake-mic voice input, voice variations, audio effects
+│   │   ├── VoiceEnrollment.java    # Walks the voice registration steps
+│   │   ├── ScreenshotUtil.java     # Failure screenshots for the reports
 │   │   ├── SessionEndedTracker.java # Counts + timestamps "Session Ended" recoveries across a run
-│   │   └── NoResponseTracker.java  # Counts + timestamps blank/stuck-Processing bot responses across a run
+│   │   ├── NoResponseTracker.java  # Counts + timestamps blank/stuck-Processing bot responses across a run
+│   │   └── WelcomeMessageTracker.java # Counts missing welcome messages after a language switch
 │   ├── pages/
 │   │   ├── BaseApiPage.java        # @BeforeMethod — creates APIClient
 │   │   ├── BasePage.java           # Shared Playwright browser setup for non-voice UI tests
@@ -165,7 +187,14 @@ voicebanking/
 │       ├── UI9_LoanInquiryTest.java           # Voice loan-inquiry regression suite (shared session)
 │       ├── UI10_TransferMoneyTest.java        # Voice transfer-money regression suite
 │       ├── UI11_VoiceRegistrationAuthTest.java # Registered-voice vs. mismatched-voice auth check
-│       └── UI12_MultilingualVoiceQueryTest.java # Non-English voice queries
+│       ├── UI12_MultilingualVoiceQueryTest.java # Hindi and Bengali voice queries
+│       ├── UI13_VoiceRegistrationNaturalVariationTest.java # How much the same voice can vary and still pass
+│       ├── UI14_VoicePrintCrossAccountTest.java # One customer's voice must not unlock another's account
+│       └── UI15_VoicePrintTransferAuthTest.java # Whether voice auth guards starting a transfer
+├── src/main/java/com/voicebanking/report/ # Dashboard report generator
+├── load-test/                      # Voice bot load test (Python), see load-test/README.md
+├── .github/workflows/              # GitHub Actions: manual runs + daily stage smoke
+├── .env                            # Your URLs and phone numbers (git-ignored, never committed)
 ├── testng.xml                      # Suite — all API + UI classes
 ├── Jenkinsfile                     # CI pipeline
 ├── pom.xml                         # Maven config
@@ -211,7 +240,10 @@ voicebanking/
 | Voice loan inquiry (76 queries) | UI9_LoanInquiryTest | ui, regression, botverification | ✅ |
 | Voice money transfer | UI10_TransferMoneyTest | ui, regression, botverificationTransferMoney | ✅ |
 | Voice-auth (registered vs. mismatched voice) | UI11_VoiceRegistrationAuthTest | ui, regression, smoke | ✅ |
-| Multilingual voice queries | UI12_MultilingualVoiceQueryTest | ui, multilingual (not `regression` — run explicitly) | ✅ |
+| Multilingual voice queries (Hindi, Bengali) | UI12_MultilingualVoiceQueryTest | ui, smoke, multilingual, localeSwitchCheck (not `regression` — run explicitly) | ✅ |
+| Voice variation tolerance (pitch, pace, volume, effects) | UI13_VoiceRegistrationNaturalVariationTest | ui, regression, smoke, negative, security, botverification, multilingual | ✅ |
+| Voice print is per account | UI14_VoicePrintCrossAccountTest | ui, regression, smoke, security | ✅ |
+| Voice auth before a transfer | UI15_VoicePrintTransferAuthTest | ui, regression, smoke, negative, security, multilingual | ✅ |
 | Beneficiary add / edit UI flow | — | — | 🔜 planned |
 
 UI7–UI10 (and UI11's auth check) drive real speech via Chromium's `--use-file-for-fake-audio-capture` (a generated WAV per query), asserting the bot's response against regex patterns in `BotResponsePatterns` (`Balance`, `Transactions`, `Loans`). Shared machinery lives in `BaseVoiceTest`: session-drop reconnect + re-ask retries (`recoverFromSessionEndedIfPresent`, `MAX_REASK_ATTEMPTS`), account/loan disambiguation follow-ups, and — for UI7 and UI9 — a shared browser session across all rows in the class (`useSharedSession()`) instead of a fresh login per row, to cut regression runtime. UI8 deliberately stays on fresh-login-per-row after a shared-session filter-state leak was observed live. See [TEST_PLAN.md](TEST_PLAN.md) → Section 4 for details.
@@ -270,6 +302,18 @@ Jenkins publishes both reports as downloadable artifacts and as build-page links
 
 ---
 
+## Voice Bot Load Test
+
+`load-test/` holds a Python script that puts load on the voice bot itself, not the REST APIs. Each virtual user logs in, opens a real WebRTC voice session like the web app does, speaks questions in any of the 9 languages, and times every step. Afterwards it checks each reply against the customer's bank data and writes `report.html` and `junit.xml`. It has its own Jenkinsfile.
+
+```powershell
+load-test\.venv\Scripts\python load-test\voice_load_test.py --env stage --users 5 --duration 150 --languages "en,hi"
+```
+
+Setup, options and how to read the report: [load-test/README.md](load-test/README.md). Don't run it at the same time as the UI tests: they log in with the same numbers, and the bot allows one voice session per customer.
+
+---
+
 ## Future: UI Automation Beyond Current Coverage
 
 Login, OTP, language, voice registration, home screen, voice balance inquiry, voice transaction history, voice loan inquiry, voice money transfer, voice-auth, and multilingual voice queries are already automated (see UI/Voice Coverage above). Still planned:
@@ -288,10 +332,11 @@ See [TEST_PLAN.md](TEST_PLAN.md) → Section 4 for the full UI roadmap.
 | [skills.md](skills.md) | AI skills — tool-agnostic rules for API AND UI/voice test generation |
 | [TEST_PLAN.md](TEST_PLAN.md) | Full test plan, strategy, roadmap (API + UI) |
 | [QUICK_REFERENCE.md](QUICK_REFERENCE.md) | Commands cheat sheet, common issues (API + UI) |
-| [MICROPHONE_TESTING_GUIDE.md](MICROPHONE_TESTING_GUIDE.md) | Voice/microphone reference — see "Actual Implementation" section for this project's real setup |
-| [BDD_FRAMEWORKS_GUIDE.md](BDD_FRAMEWORKS_GUIDE.md) | BDD options for future consideration (API + UI) |
+| [load-test/README.md](load-test/README.md) | Voice bot load test: setup, options, report |
+| [MICROPHONE_TESTING_GUIDE.md](MICROPHONE_TESTING_GUIDE.md) | Voice/microphone reference. Only the "Actual Implementation" section describes this project; the rest are general examples |
+| [BDD_FRAMEWORKS_GUIDE.md](BDD_FRAMEWORKS_GUIDE.md) | BDD options for future consideration. Not adopted: the project uses TestNG, not JUnit |
 
 ---
 
-**Status**: API automation complete ✅ | UI automation in progress 🔄 (Welcome/Login/OTP/Language/VoiceRegistration/Home + voice Balance/Transaction-History/Loan-Inquiry/Transfer/Auth/Multilingual done; Beneficiary UI flow + cross-browser runs planned)  
-**Java**: 21 | **Framework**: TestNG | **CI**: Jenkins
+**Status**: API automation complete ✅ | UI automation in progress 🔄 (Welcome/Login/OTP/Language/VoiceRegistration/Home + voice Balance/Transaction-History/Loan-Inquiry/Transfer/Auth/Multilingual/voice-print security done; Beneficiary UI flow + cross-browser runs planned) | Voice load test ✅  
+**Java**: 21 | **Framework**: TestNG | **CI**: Jenkins, GitHub Actions

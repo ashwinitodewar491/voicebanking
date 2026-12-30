@@ -1,9 +1,9 @@
 # VoiceBanking QA Automation — AI Skills
 
-This file teaches AI coding assistants (Claude Code, Cursor, GitHub Copilot, Ollama) how to generate, extend, and maintain API and UI/voice tests for this project.
+This file teaches AI coding assistants (Claude Code, Cursor, GitHub Copilot, Ollama) how to generate, extend, and maintain API, UI/voice and load tests for this project.
 Always follow these patterns exactly — do not introduce new libraries, frameworks, or abstractions.
 
-Jump to: [API rules](#project-stack) · [UI / Voice rules](#ui--voice-automation-rules)
+Jump to: [API rules](#project-stack) · [UI / Voice rules](#ui--voice-automation-rules) · [Load test rules](#voice-load-test-rules) · [Settings and secrets](#settings-and-secrets)
 
 ---
 
@@ -14,8 +14,11 @@ Jump to: [API rules](#project-stack) · [UI / Voice rules](#ui--voice-automation
 - **HTTP client:** `java.net.http.HttpClient` (via `APIClient`)
 - **Assertions:** TestNG `Assert`
 - **JSON parsing:** Jackson `JsonNode`
-- **Reporting:** Extent Reports 5.x (via `TestListener`)
+- **Browser (UI tests):** Playwright for Java 1.50, Chromium
+- **Settings:** `EnvConfig.get("NAME")`, from environment variables, then `.env`
+- **Reporting:** Extent Reports 5.x (via `TestListener`) + dashboard (`src/main/java/com/voicebanking/report`)
 - **Build:** Maven (`mvn clean test`)
+- **Load test:** Python 3 + `aiortc`, in `load-test/` (separate from the Maven build)
 
 ---
 
@@ -24,10 +27,11 @@ Jump to: [API rules](#project-stack) · [UI / Voice rules](#ui--voice-automation
 ```
 src/test/java/com/voicebanking/
 ├── DataText/
-│   ├── Endpoints.java      # Base URLs + endpoint paths + getBaseUrl()
+│   ├── Endpoints.java      # Endpoint paths + getBaseUrl() (address read from .env by -Denv)
 │   └── Constants.java      # All test data, expected values, field names
 ├── utils/
-│   └── APIClient.java      # HTTP client — post(), get(), getPostStatus()
+│   ├── APIClient.java      # HTTP client — post(), get(), getPostStatus()
+│   └── EnvConfig.java      # get("NAME"): environment variable, else .env; fails clearly if missing
 ├── pages/
 │   └── BaseApiPage.java    # TestNG @BeforeMethod — sets up apiClient
 ├── listeners/
@@ -44,6 +48,7 @@ src/test/java/com/voicebanking/
 |---|---|---|
 | Test class | `API{N}_{FeatureName}Test` | `API1_GetAccountListTest` |
 | Test method | `test{WhatIsVerified}` | `testGetAccountList` |
+| Negative test method | `test{Feature}With{BadInput}` | `testLoanSummaryWithInvalidCustomerId` |
 | Private helper | `{verb}{Resource}` | `getAccountListResponse()` |
 | Constant | `SCREAMING_SNAKE_CASE` | `ACCOUNT_LIST_SUCCESS_MESSAGE` |
 | Endpoint path | `SCREAMING_SNAKE_CASE` | `ACCOUNT_LIST` |
@@ -113,7 +118,7 @@ public class API{N}_{FeatureName}Test extends BaseApiPage {
         Assert.assertTrue(response.has("data"));
     }
 
-    @Test(groups = {"regression"}, description = "Verify {field-level detail}")
+    @Test(groups = {"regression", "api"}, description = "Verify {field-level detail}")
     public void testValidate{Feature}Details() throws Exception {
         JsonNode response = {helperMethodName}();
         JsonNode data = response.get("data");
@@ -121,8 +126,21 @@ public class API{N}_{FeatureName}Test extends BaseApiPage {
         Assert.assertFalse(data.isEmpty(), "{Resource} should not be empty");
         // field-level assertions here
     }
+
+    @Test(groups = {"negative", "regression", "api"}, description = "{Feature} with {bad input} returns {expected result}")
+    public void test{Feature}With{BadInput}() throws Exception {
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("fieldName", Constants.INVALID_CUSTOMER_ID);
+
+        JsonNode response = apiClient.post(Endpoints.YOUR_ENDPOINT, requestBody);
+
+        Assert.assertEquals(response.get("statusCode").asInt(), Constants.SUCCESS_STATUS_CODE,
+                "{what the API should return for this input}");
+    }
 }
 ```
+
+Every API class has negative tests next to its positive ones: invalid or missing IDs, wrong types, empty bodies. Assert what the API really returns (some return success with no `data`), with a message saying why.
 
 ---
 
@@ -134,9 +152,10 @@ Every `@Test` must declare groups. Use these exact values:
 |---|---|
 | `smoke` | Core happy-path — runs on every deployment trigger |
 | `regression` | Full validation — runs on scheduled/manual runs |
-| `api` | All API tests (use alongside smoke or regression) |
+| `api` | All API tests — put it on **every** API test |
+| `negative` | Invalid input and error responses |
 
-Smoke tests should always also be tagged `regression`.
+Smoke and negative tests should always also be tagged `regression` and `api`.
 
 ---
 
@@ -225,6 +244,9 @@ public static String getBaseUrl() {
 }
 ```
 
+- Never put a URL, phone number, OTP or other secret in code, docs or test data. Add a setting to `.env`, read it with `EnvConfig.get`, list its name in README.md → Environments, and add it to the GitHub workflow's `env:` block and the Jenkins vault.
+- Customer IDs and account IDs stay in `Constants.java`.
+
 Run commands:
 ```bash
 mvn clean test                                        # prod (default)
@@ -239,7 +261,7 @@ mvn clean test -Denv=stage -DtestGroups=smoke        # stage + smoke only
 
 - Do not use RestAssured, OkHttp, or any HTTP library other than `APIClient`
 - Do not use JUnit — only TestNG
-- Do not use `@BeforeClass` or `@AfterClass` — use `@BeforeMethod` in `BaseApiPage` only
+- In API tests, do not use `@BeforeClass` or `@AfterClass` — use `@BeforeMethod` in `BaseApiPage` only (UI voice-print classes are the exception, see below)
 - Do not hardcode URLs in test classes — always use `Endpoints.*`
 - Do not hardcode test data strings in test classes — always add to `Constants.*`
 - Do not modify `TestListener.java` or `BaseApiPage.java` for individual test needs
@@ -257,15 +279,19 @@ src/test/java/com/voicebanking/
 ├── tests/ui/
 │   ├── base/
 │   │   └── BaseVoiceTest.java   # Browser lifecycle + shared voice-query flow — extend ONLY for voice-driven tests
-│   └── UI{N}_{FeatureName}Test.java   # One file per screen/flow (UI1_WelcomePageTest ... UI12_MultilingualVoiceQueryTest)
+│   └── UI{N}_{FeatureName}Test.java   # One file per screen/flow (UI1_WelcomePageTest ... UI15_VoicePrintTransferAuthTest)
 ├── pages/
-│   ├── BasePage.java             # Shared Playwright browser setup for non-voice UI tests
+│   ├── BasePage.java             # Shared Playwright browser setup for non-voice UI tests and voice-print tests
 │   ├── HomePage.java, WelcomePage.java, OtpPage.java, LanguagePage.java, VoiceRegistrationPage.java
 ├── DataText/
 │   ├── VoiceQueries.java         # All spoken query text, grouped by locale (English, ...)
+│   ├── MultilingualVoiceQueries.java # Hindi and Bengali queries (UI12)
 │   └── BotResponsePatterns.java  # Regex patterns for bot responses (Balance.ANY/SAVINGS/CURRENT, ...)
 └── utils/
-    └── TtsUtil.java               # Generates/deletes WAV files for fake-mic input, computes duration
+    ├── TtsUtil.java               # Generates/deletes WAV files for fake-mic input, computes duration
+    ├── tts/                       # TtsEngine/EdgeTtsEngine, VoiceVariation (rate/pitch), AudioEffects
+    ├── VoiceEnrollment.java       # Walks the voice registration steps
+    └── GroundTruthApi.java        # API values to compare the bot's answer with
 ```
 
 ### Naming Conventions
@@ -285,7 +311,13 @@ src/test/java/com/voicebanking/
 | `regression` | Full validation — runs on scheduled/manual runs |
 | `botverification` | Voice-query bot-response regression suite (`UI7_BalanceInquiryTest`, `UI8_TransactionHistoryTest`, `UI9_LoanInquiryTest`) — run with `-DtestGroups=botverification` |
 | `botverificationTransferMoney` | Voice transfer-money bot-response regression suite (`UI10_TransferMoneyTest`) |
-| `multilingual` | Non-English voice queries (`UI12_MultilingualVoiceQueryTest`) — not part of `regression`, run explicitly |
+| `multilingual` | Non-English voice queries (UI12, and some UI13/UI15 tests) — UI12 is not part of `regression`, run explicitly |
+| `security` | Voice-print authorization (UI13, UI14, UI15) |
+| `negative` | A rejection is the expected result (e.g. a different voice must not be authorized) |
+| `sanity` | One smallest check per voice suite (UI7, UI8, UI9), used by GitHub Actions |
+| `smoke` | At least one quick test per UI class |
+
+Every UI test gets `ui`. Every UI test except UI12's gets `regression`.
 
 ### Adding a Voice Query Test — Step-by-Step
 
@@ -308,12 +340,55 @@ src/test/java/com/voicebanking/
 - The disambiguation follow-up retries up to 3 times before asserting. This exists because `--use-file-for-fake-audio-capture` loops whatever WAV content it already loaded into memory, and doesn't always pick up an overwritten file before the hold-to-speak window closes. Keep the retry loop when touching that block — do not collapse it back to a single attempt.
 - Transcription/keyword matching (`transcriptionContainsExpectedWords`, `containsAnyKeyword`) is already case-insensitive — don't add extra `.toLowerCase()` calls at the call site.
 
+### Voice-Print Test Rules (UI11, UI13–UI15)
+
+- These classes extend `BasePage`, not `BaseVoiceTest`, because they enroll a voice first. They may use `@BeforeClass`/`@AfterClass` to enroll once per class.
+- Always remove the voiceprint again in `@AfterClass(alwaysRun = true)` or a `finally` block.
+- Enroll only `CUSTOMER_B_*` or `CUSTOMER_C_*`. Never enroll Customer A: the voice query suites expect that customer to be unregistered.
+- A transfer test must use a customer with no beneficiary, so no money can move.
+- Generate voice variations with `VoiceVariation` and `AudioEffects`; don't write new audio code.
+
 ### What NOT to Do (UI additions)
 
 - Do not hardcode `setHeadless(true)` or `setHeadless(false)` in a test or page object — always read the `headless` system property with the existing default pattern.
 - Do not hardcode a disambiguation follow-up word — always take it from the DataProvider's `disambiguationAccount` param.
 - Do not skip `BaseVoiceTest.tearDown` cleanup (WAV deletion, browser close) when adding new voice test classes.
 - Do not add a case-sensitive string comparison for transcribed speech or bot response text.
+- Do not leave a `TEMP:` test in place once it has answered its question — remove it, or turn it into a proper test.
+- Do not add a new test class without registering it in `testng.xml` (see `.claude/skills/register-new-test-class/SKILL.md`).
+
+---
+
+## Voice Load Test Rules
+
+`load-test/` is a Python script that loads the voice bot over WebRTC. It is not part of the Maven build.
+
+| File | Holds |
+|---|---|
+| `voice_load_test.py` | Login, WebRTC session, speaking questions, timings, command-line options |
+| `report.py` | Checks replies against bank data; writes `report.html` and `junit.xml` |
+| `questions.txt` | `kind \| question` lines under `[language]` headings, 9 languages |
+| `Jenkinsfile` | Separate Jenkins job for the load test |
+
+- Questions must stay read-only: kinds `savings`, `current`, `transactions`, `loans`. Never add transfer questions.
+- A new question kind needs a matching check in `report.py`, or its replies are reported as "Not checked".
+- Settings come from `.env` the same way as the Java tests (`VB_LOAD_PHONES`, `VB_LOAD_OTP`, `VB_PROD_VOICE_URL`). Never hardcode numbers or URLs.
+- One phone number per virtual user: the bot allows one voice session per customer.
+- Prod needs `--allow-prod`; keep that guard.
+- Each run deletes the previous run's reports in `target/voice-load/` (the `audio` cache is kept). Don't write anything else there.
+- Use only the standard library and the packages in `requirements.txt`.
+
+---
+
+## Settings and Secrets
+
+| Where | How settings are supplied |
+|---|---|
+| Your PC | `.env` in the project root (git-ignored) |
+| Jenkins | `VB_ENV_FILE` pointing at a `.env` file on the server, or vault variables with the same names |
+| GitHub Actions | Repository secrets with the same names, mapped in the workflow's `env:` block |
+
+`.env` is never committed. Real phone numbers, OTPs and URLs never go in code, comments, docs, commit messages or test reports that get committed.
 
 ---
 
@@ -328,3 +403,5 @@ curl -X POST "http://JENKINS_URL/job/voicebanking-automation/buildWithParameters
 
 ENV choices: `prod`, `stage`
 SUITE choices: `smoke`, `regression`
+
+The load test has its own Jenkins job (`load-test/Jenkinsfile`) with ENV, ALLOW_PROD, USERS, DURATION, RAMP_UP, TURNS and LANGUAGES parameters.
